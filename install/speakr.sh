@@ -39,7 +39,7 @@
 set -Eeuo pipefail
 
 # ── Defaults ────────────────────────────────────────────────────────────────
-INSTALLER_VERSION="1.0.1"   # wird in --status/-Logs ausgegeben – hilft bei Fehlersuche
+INSTALLER_VERSION="1.0.2"   # wird in --status/-Logs ausgegeben – hilft bei Fehlersuche
 APP_NAME="speakr"
 UPSTREAM_OWNER="murtaza-nasir"
 UPSTREAM_REPO="speakr"
@@ -66,7 +66,10 @@ SSH_KEY_FILE=""             # aufgelöste Key-Datei für pct create
 HTTPS_PORT=8899             # nginx-TLS-Port (öffentlich, wie upstream-Default 8899)
 UPSTREAM_PORT=18899         # Loopback-Port des Containers hinter nginx (fix, intern)
 ADMIN_USER="admin"
-ADMIN_EMAIL="admin@speakr.local"
+# NICHT .local: email-validator lehnt Special-Use-TLDs (.local/.example/
+# .invalid) ab → Admin-Erzeugung exitiert → Crash-Loop (Live-Fund CT 203).
+# example.com ist dagegen der von Upstream vorgesehene Platzhalter.
+ADMIN_EMAIL="admin@example.com"
 # Provider-Flags (leer = bestehende .env-Einträge unverändert lassen)
 TRANSCRIPTION_KEY=""
 TRANSCRIPTION_MODEL=""
@@ -394,6 +397,19 @@ parse_args() {
     if ! [[ "$SPEAKR_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         die "Ungültige Versions-Pin-Angabe: '$SPEAKR_VERSION' (erwartet z. B. 0.12.2)"
     fi
+    # Admin-Bootstrap validiert Upstream hart (Exit 1 → Crash-Loop):
+    # Username 2–20 Zeichen, E-Mail ohne Special-Use-TLD (Live-Fund CT 203:
+    # admin@speakr.local wurde abgelehnt). Lieber hier sterben als im CT.
+    if [[ ${#ADMIN_USER} -lt 2 || ${#ADMIN_USER} -gt 20 ]]; then
+        die "Ungültiger --admin-user: '$ADMIN_USER' (2–20 Zeichen erwartet, wie Upstream)"
+    fi
+    if [[ "$ADMIN_EMAIL" != *@*.* ]]; then
+        die "Ungültige --admin-email: '$ADMIN_EMAIL' (erwartet z. B. admin@example.com)"
+    fi
+    case "$ADMIN_EMAIL" in
+        *@*.local|*@*.example|*@*.invalid)
+            die "Ungültige --admin-email: '$ADMIN_EMAIL' – .local/.example/.invalid lehnt Speakrs E-Mail-Prüfung ab (Special-Use-Domain). example.com oder die echte Domain verwenden." ;;
+    esac
     if [[ -n "$TRANSCRIPTION_KEY" && -n "$ASR_URL" ]]; then
         warn "--transcription-key und --asr-url gleichzeitig gesetzt – ASR-URL gewinnt (TRANSCRIPTION_API_KEY wird geleert)."
     fi
@@ -423,7 +439,8 @@ Optionen (hinter dem schließenden Anführungszeichen anhängen, z. B. ... " --i
                      ohne -lite = Voll-Image ~4,4 GB für lokale Embeddings)
   --version V        Version-Pin überschreiben (Default: 0.12.2, Lite-Image)
   --admin-user NAME  Site-Admin-Benutzer (Default: admin)
-  --admin-email EM   Site-Admin-E-Mail (Default: admin@speakr.local)
+  --admin-email EM   Site-Admin-E-Mail (Default: admin@example.com; keine
+                     .local/.example/.invalid-Domain – lehnt die App ab)
   --transcription-key KEY   OpenAI-Transkription (Default-Modell gpt-4o-transcribe-diarize)
   --transcription-model M   Transkriptions-Modell überschreiben
   --asr-url URL      Lokaler ASR-Dienst (WhisperX/ASR-Endpoint), z. B. http://HOST:9000
@@ -610,6 +627,13 @@ umask 022
 [[ -n "$(dotenv_get ADMIN_USERNAME)" ]] || dotenv_set ADMIN_USERNAME "${ADMIN_USER}"
 dotenv_set ADMIN_PASSWORD "${saved_pass}"
 [[ -n "$(dotenv_get ADMIN_EMAIL)" ]]    || dotenv_set ADMIN_EMAIL "${ADMIN_EMAIL}"
+# Migration des v1.0.0-Defaults (Live-Fund CT 203): @speakr.local lässt den
+# Admin-Bootstrap mit "Invalid email" sterben → Crash-Loop. Bestehenden
+# .local-Eintrag auf den funktionierenden Platzhalter umstellen.
+if [[ "$(dotenv_get ADMIN_EMAIL)" == *"@speakr.local" ]]; then
+    dotenv_set ADMIN_EMAIL "admin@example.com"
+    echo "    ADMIN_EMAIL korrigiert (@speakr.local → admin@example.com, sonst startet die App nicht)"
+fi
 [[ -n "$(dotenv_get ALLOW_REGISTRATION)" ]] || dotenv_set ALLOW_REGISTRATION "false"
 # HTTPS läuft (nginx terminiert TLS) → Secure-Cookies + nur dem eigenen
 # nginx/docker-Gateway die X-Forwarded-*-Header vertrauen (Live-Log-Warnungen

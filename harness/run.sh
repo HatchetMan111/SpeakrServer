@@ -613,6 +613,19 @@ t "--image ungültig (Sonderzeichen)"
 ec=$(run_installer --image "x; rm -rf /"); assert_exit 1 "$ec"
 assert_out "Ungültige --image-Angabe"
 
+t "--admin-email mit .local → die() (Live-Fund CT 203: Crash-Loop sonst)"
+ec=$(run_installer --admin-email admin@test.local); assert_exit 1 "$ec"
+assert_out "Ungültige --admin-email"
+assert_out "Special-Use-Domain"
+
+t "--admin-email ohne @/Domain → die()"
+ec=$(run_installer --admin-email "keinemail"); assert_exit 1 "$ec"
+assert_out "Ungültige --admin-email"
+
+t "--admin-user zu lang (>20) → die() (Upstream-Limit)"
+ec=$(run_installer --admin-user " diesernameistvielzulang"); assert_exit 1 "$ec"
+assert_out "Ungültiger --admin-user"
+
 t "\$0-Fallback (bash -c-Muster: Option als \$0)"
 ec=$(run_installer_bash_c); assert_exit 0 "$ec"
 assert_out "Status Speakr"
@@ -712,7 +725,7 @@ t ".env: Admin-Bootstrap, Boot-Platzhalter statt Upstream-Platzhalter, chmod 600
 assert_file "$ENV_PATH"
 assert_fcontains "$ENV_PATH" "ADMIN_USERNAME=admin"
 assert_fregex "$ENV_PATH" '^ADMIN_PASSWORD=[0-9a-f]{32}$'
-assert_fcontains "$ENV_PATH" "ADMIN_EMAIL=admin@speakr.local"
+assert_fcontains "$ENV_PATH" "ADMIN_EMAIL=admin@example.com"
 assert_fcontains "$ENV_PATH" "ALLOW_REGISTRATION=false"
 assert_no_fcontains "$ENV_PATH" "your_openai_api_key"
 assert_no_fcontains "$ENV_PATH" "your_openrouter_api_key"
@@ -940,6 +953,14 @@ seed_ct
 /bin/sed -i 's/^ALLOW_REGISTRATION=.*/ALLOW_REGISTRATION=true/' "$ENV_PATH"
 ec=$(run_installer --update); assert_exit 0 "$ec"
 assert_fcontains "$ENV_PATH" "ALLOW_REGISTRATION=true"
+
+t "--update: ADMIN_EMAIL @speakr.local (v1.0.0-Altlast) → migriert zu example.com"
+seed_ct
+assert_fcontains "$ENV_PATH" "ADMIN_EMAIL=admin@speakr.local"
+ec=$(run_installer --update); assert_exit 0 "$ec"
+assert_fcontains "$ENV_PATH" "ADMIN_EMAIL=admin@example.com"
+assert_no_fcontains "$ENV_PATH" "@speakr.local"
+assert_out "ADMIN_EMAIL korrigiert"
 
 t "--update mit --id 200 (explizit) → Ziel gefunden"
 seed_ct
