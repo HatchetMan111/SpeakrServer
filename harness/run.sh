@@ -676,7 +676,7 @@ assert_out "Vom Host erreichbar: https://$CT_IP:8899 (HTTP 200)"
 assert_out "Status:    bash -c"
 assert_out "Update:    bash -c"
 assert_out "Deinstall: bash -c"
-assert_out "KEINE Transkription konfiguriert"
+assert_out "nur PLATZHALTER-Key in der .env"
 # Summary muss das echte (generierte) Passwort aus der Datei zeigen
 e2e_pass=$(/bin/sed -n 's/^PASSWORT=//p' "$PASS_PATH" 2>/dev/null | head -1)
 if [[ -n "$e2e_pass" ]] && /bin/grep -qF "Passwort:  $e2e_pass" "$CUR_DIR/out.log"; then
@@ -708,7 +708,7 @@ assert_fcontains "$COMPOSE_PATH" './uploads:/data/uploads'
 assert_fcontains "$COMPOSE_PATH" './instance:/data/instance'
 assert_fcontains "$COMPOSE_PATH" 'env_file:'
 
-t ".env: Admin-Bootstrap, keine Platzhalter, chmod 600"
+t ".env: Admin-Bootstrap, Boot-Platzhalter statt Upstream-Platzhalter, chmod 600"
 assert_file "$ENV_PATH"
 assert_fcontains "$ENV_PATH" "ADMIN_USERNAME=admin"
 assert_fregex "$ENV_PATH" '^ADMIN_PASSWORD=[0-9a-f]{32}$'
@@ -716,6 +716,13 @@ assert_fcontains "$ENV_PATH" "ADMIN_EMAIL=admin@speakr.local"
 assert_fcontains "$ENV_PATH" "ALLOW_REGISTRATION=false"
 assert_no_fcontains "$ENV_PATH" "your_openai_api_key"
 assert_no_fcontains "$ENV_PATH" "your_openrouter_api_key"
+# BOOT-PFLICHT (Live-Fund CT 203): ohne Transkriptions-Key startet die App
+# gar nicht (sys.exit) – der Installer schreibt einen Platzhalter-Key,
+# damit die UI hochkommt; Summary/Status warnen davor.
+assert_fcontains "$ENV_PATH" "TRANSCRIPTION_API_KEY=sk-kein-api-key-gesetzt"
+assert_fcontains "$ENV_PATH" "TRANSCRIPTION_BASE_URL=https://api.openai.com/v1"
+assert_fcontains "$ENV_PATH" "SESSION_COOKIE_SECURE=true"
+assert_fcontains "$ENV_PATH" "TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12"
 env_mode=$(/bin/stat -c '%a' "$ENV_PATH" 2>/dev/null || echo "?")
 if [[ "$env_mode" == "600" ]]; then pass ".env chmod 600"
 else fail ".env chmod 600 (ist $env_mode)"; fi
@@ -772,7 +779,7 @@ ec=$(run_installer --transcription-key sk-test-4242); assert_exit 0 "$ec"
 assert_fcontains "$ENV_PATH" "TRANSCRIPTION_API_KEY=sk-test-4242"
 assert_fcontains "$ENV_PATH" "TRANSCRIPTION_MODEL=gpt-4o-transcribe-diarize"
 assert_fcontains "$ENV_PATH" "TRANSCRIPTION_BASE_URL=https://api.openai.com/v1"
-assert_no_out "KEINE Transkription konfiguriert"
+assert_no_out "nur PLATZHALTER-Key in der .env"
 
 t "Install mit --asr-url (lokaler WhisperX-Dienst)"
 reset_state
@@ -996,6 +1003,12 @@ seed_ct
 /bin/sed -i 's/^TRANSCRIPTION_API_KEY=.*/TRANSCRIPTION_API_KEY=/' "$ENV_PATH"
 ec=$(run_installer --status); assert_exit 0 "$ec"
 assert_out "Transkription: NICHT konfiguriert"
+
+t "--status: nur Platzhalter-Key → Warnung (Live-Fund CT 203)"
+seed_ct
+/bin/sed -i 's/^TRANSCRIPTION_API_KEY=.*/TRANSCRIPTION_API_KEY=sk-kein-api-key-gesetzt/' "$ENV_PATH"
+ec=$(run_installer --status); assert_exit 0 "$ec"
+assert_out "Transkription: nur PLATZHALTER-Key"
 
 t "--status: Host_curl_fail → Warnung mit HTTP 000"
 seed_ct

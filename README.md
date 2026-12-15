@@ -2,7 +2,7 @@
 
 One-Click-Installer für [Speakr](https://github.com/murtaza-nasir/speakr) (selbstgehostete Transkription & Notizen aus Audio-Aufnahmen) als unprivilegierter LXC-Container auf Proxmox VE — mit **HTTPS** (nginx + selbstsigniertes Zertifikat), damit auch die Mikrofon-Aufnahme im Browser funktioniert.
 
-Repo: [HatchetMan111/SpeakrServer](https://github.com/HatchetMan111/SpeakrServer) · Installer v1.0.0 · Image-Pin `learnedmachine/speakr:0.12.2-lite`
+Repo: [HatchetMan111/SpeakrServer](https://github.com/HatchetMan111/SpeakrServer) · Installer v1.0.1 · Image-Pin `learnedmachine/speakr:0.12.2-lite`
 
 ## Installation
 
@@ -18,7 +18,7 @@ Der Installer gibt am Ende **URL, Admin-Benutzer und Admin-Passwort** aus (Passw
 
 ## Provider konfigurieren (wichtig!)
 
-Speakr selbst ist nur die Oberfläche: Transkription und Text-Verarbeitung laufen über austauschbare Provider. Ohne Konfiguration startet die UI, aber Aufnahmen werden nicht verarbeitet. Der Installer kann die Keys direkt in die `.env` schreiben:
+Speakr selbst ist nur die Oberfläche: Transkription und Text-Verarbeitung laufen über austauschbare Provider. **Wichtig:** Ohne Transkriptions-Konfiguration beendet sich Speakr beim Start selbst (Crash-Loop) — der Installer setzt deshalb automatisch einen **Platzhalter-Key** (`sk-kein-api-key-gesetzt`), damit die App startet; echte Transkription läuft erst mit eigenem Key oder ASR-Dienst (Summary und `--status` warnen, solange nur der Platzhalter steht). Die Keys kann der Installer direkt in die `.env` schreiben:
 
 ```bash
 # Transkription über OpenAI (mit Sprecher-Erkennung/Diarisierung):

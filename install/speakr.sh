@@ -39,7 +39,7 @@
 set -Eeuo pipefail
 
 # ── Defaults ────────────────────────────────────────────────────────────────
-INSTALLER_VERSION="1.0.0"   # wird in --status/-Logs ausgegeben – hilft bei Fehlersuche
+INSTALLER_VERSION="1.0.1"   # wird in --status/-Logs ausgegeben – hilft bei Fehlersuche
 APP_NAME="speakr"
 UPSTREAM_OWNER="murtaza-nasir"
 UPSTREAM_REPO="speakr"
@@ -611,6 +611,11 @@ umask 022
 dotenv_set ADMIN_PASSWORD "${saved_pass}"
 [[ -n "$(dotenv_get ADMIN_EMAIL)" ]]    || dotenv_set ADMIN_EMAIL "${ADMIN_EMAIL}"
 [[ -n "$(dotenv_get ALLOW_REGISTRATION)" ]] || dotenv_set ALLOW_REGISTRATION "false"
+# HTTPS läuft (nginx terminiert TLS) → Secure-Cookies + nur dem eigenen
+# nginx/docker-Gateway die X-Forwarded-*-Header vertrauen (Live-Log-Warnungen
+# der App: Session-Cookie sonst nicht Secure, Proxy-Header von jedem Client).
+[[ -n "$(dotenv_get SESSION_COOKIE_SECURE)" ]] || dotenv_set SESSION_COOKIE_SECURE "true"
+[[ -n "$(dotenv_get TRUSTED_PROXIES)" ]] || dotenv_set TRUSTED_PROXIES "127.0.0.1,172.16.0.0/12"
 
 # ── Provider: nur setzen, wenn ein Flag einen Wert geliefert hat ───────────
 # (Vorhandene Einträge/Nutzer-Edits bleiben bei --update unangetastet.)
@@ -626,6 +631,17 @@ elif [[ -n "$SPK_TRANSCRIPTION_KEY" ]]; then
     fi
     [[ -n "$(dotenv_get TRANSCRIPTION_MODEL)" ]] || dotenv_set TRANSCRIPTION_MODEL "gpt-4o-transcribe-diarize"
     echo "    Transkription: OpenAI-API (Modell: $(dotenv_get TRANSCRIPTION_MODEL))"
+elif [[ -z "$(dotenv_get TRANSCRIPTION_API_KEY)" && -z "$(dotenv_get ASR_BASE_URL)" ]]; then
+    # BOOT-PFLICHT (Live-Fund CT 203): Ohne jede Transkriptions-Config
+    # beendet sich Speakr beim Start selbst (sys.exit im Legacy-Check:
+    # "No transcription service configured!") → Crash-Loop, nginx liefert
+    # 502, die Web-UI kommt NIE hoch. Ein Platzhalter-Key genügt zum
+    # Starten (der Connector prüft nur "nicht leer"); echte Transkription
+    # braucht danach einen Key (--update --transcription-key) oder eine
+    # ASR-URL. Summary/Status warnen, solange nur der Platzhalter steht.
+    dotenv_set TRANSCRIPTION_API_KEY "sk-kein-api-key-gesetzt"
+    dotenv_set TRANSCRIPTION_BASE_URL "https://api.openai.com/v1"
+    echo "    Transkription: PLATZHALTER-Key gesetzt (App startet; für echte Transkription --transcription-key oder --asr-url nötig)"
 fi
 if [[ -n "$SPK_TEXT_KEY" || -n "$SPK_TEXT_MODEL" || -n "$SPK_TEXT_BASE_URL" ]]; then
     if [[ -n "$SPK_TEXT_KEY" ]]; then
@@ -775,6 +791,14 @@ for _ in $(seq 1 60); do
     if [[ "$code" =~ ^[23][0-9][0-9]$ ]]; then
         WEB_OK=1
         break
+    fi
+    # Nach ~1 bzw. ~2,5 min ohne Antwort die Container-Diagnose ins Log
+    # dumpfen (Crash-Loop wie im Live-Lauf CT 203 sofort sichtbar, statt
+    # 5 min blind zu warten und nur 502 zu sehen).
+    if [[ "$_" == "12" || "$_" == "30" ]]; then
+        echo "    App antwortet noch nicht (HTTP ${code}) – docker compose ps/logs:"
+        docker compose ps -a 2>/dev/null | sed 's/^/    /' || true
+        docker compose logs --tail 15 app 2>/dev/null | sed 's/^/    /' || true
     fi
     sleep 5
 done
@@ -930,7 +954,11 @@ print_summary() {
     asr_url=$(pct exec "$CT_ID" -- sed -n 's/^ASR_BASE_URL=//p' "${APP_DIR}/.env" 2>/dev/null | head -1 || true)
     text_key=$(pct exec "$CT_ID" -- sed -n 's/^TEXT_MODEL_API_KEY=//p' "${APP_DIR}/.env" 2>/dev/null | head -1 || true)
     text_base=$(pct exec "$CT_ID" -- sed -n 's/^TEXT_MODEL_BASE_URL=//p' "${APP_DIR}/.env" 2>/dev/null | head -1 || true)
-    if [[ -z "$tkey" && -z "$asr_url" ]]; then
+    if [[ "$tkey" == "sk-kein-api-key-gesetzt" ]]; then
+        warn "Transkription: nur PLATZHALTER-Key in der .env – die App läuft, aber Aufnahmen werden erst mit einem echten Key/einer ASR-URL verarbeitet:"
+        warn "  ${ONE_LINER} --update --transcription-key DEIN_KEY"
+        warn "  oder lokal:  ${ONE_LINER} --update --asr-url http://HOST:9000"
+    elif [[ -z "$tkey" && -z "$asr_url" ]]; then
         warn "KEINE Transkription konfiguriert – Aufnahmen werden erst verarbeitet, wenn du einen Key einträgst:"
         warn "  ${ONE_LINER} --update --transcription-key DEIN_KEY"
         warn "  oder lokal:  ${ONE_LINER} --update --asr-url http://HOST:9000"
@@ -1245,6 +1273,8 @@ do_status() {
     info "Admin:     $(get_admin_user "$ct_id")  (Passwort: /root/speakr-admin-pass.txt im CT)"
     if [[ -n "$asr_url" ]]; then
         info "Transkription: lokaler ASR-Dienst ($asr_url)"
+    elif [[ "$tkey" == "sk-kein-api-key-gesetzt" ]]; then
+        warn "Transkription: nur PLATZHALTER-Key (App läuft, Transkription braucht echten Key oder --asr-url)"
     elif [[ -n "$tkey" ]]; then
         info "Transkription: API-Key gesetzt"
     else
