@@ -2,12 +2,14 @@
 
 One-Click-Installer für [Speakr](https://github.com/murtaza-nasir/speakr) (selbstgehostete Transkription & Notizen aus Audio-Aufnahmen) als unprivilegierter LXC-Container auf Proxmox VE — mit **HTTPS** (nginx + selbstsigniertes Zertifikat), damit auch die Mikrofon-Aufnahme im Browser funktioniert.
 
+Repo: [HatchetMan111/SpeakrServer](https://github.com/HatchetMan111/SpeakrServer) · Installer v1.0.0 · Image-Pin `learnedmachine/speakr:0.12.2-lite`
+
 ## Installation
 
 Auf dem Proxmox-Host als root:
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Speakr-Proxmox/main/install/speakr.sh)"
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/SpeakrServer/main/install/speakr.sh)"
 ```
 
 Der Installer gibt am Ende **URL, Admin-Benutzer und Admin-Passwort** aus (Passwort wird generiert und zusätzlich im Container unter `/root/speakr-admin-pass.txt` gespeichert).
@@ -20,7 +22,7 @@ Speakr selbst ist nur die Oberfläche: Transkription und Text-Verarbeitung laufe
 
 ```bash
 # Transkription über OpenAI (mit Sprecher-Erkennung/Diarisierung):
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Speakr-Proxmox/main/install/speakr.sh)" --update --transcription-key sk-...
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/SpeakrServer/main/install/speakr.sh)" --update --transcription-key sk-...
 
 # Transkription über einen lokalen WhisperX/ASR-Dienst:
 ... " --update --asr-url http://HOST:9000

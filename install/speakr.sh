@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  🎙️ Speakr – One-Click-Installer (Proxmox VE)
-#  https://github.com/HatchetMan111/Speakr-Proxmox
+#  https://github.com/HatchetMan111/SpeakrServer
 #
 #  Erstellt einen unprivilegierten LXC-Container und installiert darin
 #  Speakr (https://github.com/murtaza-nasir/speakr): selbstgehostete
@@ -26,7 +26,7 @@
 #                              llama.cpp über OpenAI-kompatible API)
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Speakr-Proxmox/main/install/speakr.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/SpeakrServer/main/install/speakr.sh)"
 #
 #  Mit Optionen (direkt hinter dem schließenden Anführungszeichen):
 #    ... " --id 210 --port 8899 --transcription-key sk-...
@@ -86,7 +86,7 @@ LOG_FILE="/tmp/${APP_NAME}-installer-$(date +%Y%m%d-%H%M%S).log"
 # Der fertige Einzeiler für Hinweise/Fehlerausgaben – exakt kopierbar (Optionen
 # hinter dem schließenden Anführungszeichen; der Installer erkennt sie via $0-Fallback)
 # shellcheck disable=SC2016  # Absicht: Literal, das zum Ausgeben gedacht ist
-ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Speakr-Proxmox/main/install/speakr.sh)"'
+ONE_LINER='bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/SpeakrServer/main/install/speakr.sh)"'
 
 # ── Farben & Logging ───────────────────────────────────────────────────────
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
@@ -403,7 +403,7 @@ print_help() {
     cat <<'EOF'
 🎙️ Speakr – Proxmox-Installer (Transkription & Notizen, murtaza-nasir/speakr)
 
-Installation:   bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/Speakr-Proxmox/main/install/speakr.sh)"
+Installation:   bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/SpeakrServer/main/install/speakr.sh)"
 
 Optionen (hinter dem schließenden Anführungszeichen anhängen, z. B. ... " --id 210):
   --id ID            Container-ID (Default: nächste freie ab 200)
