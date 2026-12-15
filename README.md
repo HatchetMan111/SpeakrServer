@@ -2,7 +2,7 @@
 
 One-Click-Installer für [Speakr](https://github.com/murtaza-nasir/speakr) (selbstgehostete Transkription & Notizen aus Audio-Aufnahmen) als unprivilegierter LXC-Container auf Proxmox VE — mit **HTTPS** (nginx + selbstsigniertes Zertifikat), damit auch die Mikrofon-Aufnahme im Browser funktioniert.
 
-Repo: [HatchetMan111/SpeakrServer](https://github.com/HatchetMan111/SpeakrServer) · Installer v1.0.2 · Image-Pin `learnedmachine/speakr:0.12.2-lite`
+Repo: [HatchetMan111/SpeakrServer](https://github.com/HatchetMan111/SpeakrServer) · Installer v1.0.3 · Image-Pin `learnedmachine/speakr:0.12.2-lite`
 
 ## Installation
 
@@ -12,7 +12,7 @@ Auf dem Proxmox-Host als root:
 bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/SpeakrServer/main/install/speakr.sh)"
 ```
 
-Der Installer gibt am Ende **URL, Admin-Benutzer und Admin-Passwort** aus (Passwort wird generiert und zusätzlich im Container unter `/root/speakr-admin-pass.txt` gespeichert).
+Der Installer gibt am Ende **URL, Admin-Benutzer, Login-E-Mail und Admin-Passwort** aus (Passwort wird generiert und zusätzlich im Container unter `/root/speakr-admin-pass.txt` gespeichert). **Achtung:** Das Login-Formular erwartet die **E-Mail** (`admin@example.com`), nicht den Benutzernamen `admin`.
 
 > ⚠️ Das TLS-Zertifikat ist selbstsigniert (SAN = CT-IP). Der Browser zeigt einmal eine Warnung — akzeptieren, dann läuft auch die Aufnahme über das Mikrofon (Secure Context). Über reines `http://` blockiert der Browser die Aufnahme.
 

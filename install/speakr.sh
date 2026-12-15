@@ -39,7 +39,7 @@
 set -Eeuo pipefail
 
 # ── Defaults ────────────────────────────────────────────────────────────────
-INSTALLER_VERSION="1.0.2"   # wird in --status/-Logs ausgegeben – hilft bei Fehlersuche
+INSTALLER_VERSION="1.0.3"   # wird in --status/-Logs ausgegeben – hilft bei Fehlersuche
 APP_NAME="speakr"
 UPSTREAM_OWNER="murtaza-nasir"
 UPSTREAM_REPO="speakr"
@@ -775,7 +775,12 @@ server {
     location / {
         proxy_pass http://127.0.0.1:${UPSTREAM_PORT};
         proxy_http_version 1.1;
-        proxy_set_header Host \$host;
+        # Hostvariable MIT Port (http_host) statt ohne (host): Flask-WTF
+        # vergleicht den Referer (https://IP:8899/...) mit dem Host der
+        # App – ohne Port schlägt JEDER Login-POST mit "referrer does not
+        # match the host" fehl (Live-Fund CT 203).
+        proxy_set_header Host \$http_host;
+        proxy_set_header X-Forwarded-Host \$http_host;
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
         proxy_set_header X-Real-IP \$remote_addr;
@@ -939,14 +944,18 @@ print_summary() {
     if [[ -z "$ct_ip" ]]; then
         ct_ip="<IP-ADRESSE>"
     fi
-    local admin_user="" admin_pass=""
+    local admin_user="" admin_pass="" admin_email=""
     admin_user=$(get_admin_user "$CT_ID")
     admin_pass=$(get_admin_pass "$CT_ID")
+    # Login läuft NUR über die E-Mail (find_by_email) – der Benutzername
+    # wird im Login-Formular NICHT akzeptiert (Live-Fund CT 203).
+    admin_email=$(pct exec "$CT_ID" -- sed -n 's/^ADMIN_EMAIL=//p' "${APP_DIR}/.env" 2>/dev/null | head -1 || true)
 
     echo ""
     echo -e "  ${GREEN}${BOLD}════════════════════════════════════════════════════════════${NC}"
     echo -e "  ${GREEN}  🌐 Web-UI:    https://${ct_ip}:${HTTPS_PORT}${NC}"
     echo -e "  ${GREEN}  👤 Benutzer:  ${admin_user}${NC}"
+    echo -e "  ${GREEN}  ✉️  Login-E-Mail: ${admin_email:-${ADMIN_EMAIL}}${NC}"
     echo -e "  ${GREEN}  🔑 Passwort:  ${admin_pass:-(nicht ermittelbar, siehe /root/speakr-admin-pass.txt im CT)}${NC}"
     echo -e "  ${GREEN}  🐚 Terminal:  pct enter ${CT_ID}${NC}"
     if [[ -n "$CT_PASSWORD" ]]; then
@@ -960,7 +969,9 @@ print_summary() {
     echo "  1. https://${ct_ip}:${HTTPS_PORT} öffnen – die Zertifikat-Warnung"
     echo "     (selbstsigniert, SAN = CT-IP) einmal akzeptieren. Erst dann"
     echo "     funktioniert auch die Mikrofon-Aufnahme im Browser."
-    echo "  2. Mit Benutzer/Passwort oben einloggen (Site-Admin)."
+    echo "  2. Einloggen mit der Login-E-Mail oben + Passwort (Site-Admin)."
+    echo "     Achtung: Das Login-Feld erwartet die E-Mail, NICHT den"
+    echo "     Benutzernamen „${admin_user}“."
     echo "  3. Provider prüfen: ohne Transkription/Text-Key in der .env"
     echo "     (siehe Warnungen unten) laufen Transkription und"
     echo "     Zusammenfassungen erst nach dem Eintragen."

@@ -681,6 +681,7 @@ assert_docker 1 "up"
 assert_out "🎙️  Speakr ist bereit!"
 assert_out "https://$CT_IP:8899"
 assert_out "Benutzer:  admin"
+assert_out "Login-E-Mail: admin@example.com"
 assert_out_re 'Passwort:  [0-9a-f]{32}'
 assert_out "Service speakr läuft (systemctl is-active)"
 assert_out "Speakr-Container läuft"
@@ -744,6 +745,12 @@ t "nginx-HTTPS: TLS auf 8899 → Loopback, Zert mit CT-IP-SAN"
 assert_file "$NGINX_PATH"
 assert_fcontains "$NGINX_PATH" "listen 8899 ssl;"
 assert_fcontains "$NGINX_PATH" "proxy_pass http://127.0.0.1:18899;"
+# Host MIT Port ($http_host) – sonst schlägt Flask-WTFs Referer-Check
+# auf dem Login-POST fehl ("referrer does not match the host", Live-Fund CT 203)
+# shellcheck disable=SC2016  # Absicht: Literal – $http_host ist eine nginx-Variable
+assert_fcontains "$NGINX_PATH" 'proxy_set_header Host $http_host;'
+# shellcheck disable=SC2016  # Absicht: Literal – $http_host ist eine nginx-Variable
+assert_fcontains "$NGINX_PATH" 'proxy_set_header X-Forwarded-Host $http_host;'
 # (im gerenderten Mock-Inner zeigt der Pfad auf den Mock-Root – daher Regex)
 assert_fregex "$NGINX_PATH" 'ssl_certificate .*speakr\.crt;'
 assert_fcontains "$NGINX_PATH" "client_max_body_size 2048m;"
